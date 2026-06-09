@@ -1,0 +1,285 @@
+{
+  "name": "Notify agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "261177cb-0643-4345-92b5-e0fbcaae5a47",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mon-Sat 09:00-18:00 in EAT (UTC+3, no DST). Tweak to taste.\n    const now = new Date();\n    const utcMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();\n    const eatMinutesRaw = utcMinutes + 180;          // +3h\n    const dayShift = eatMinutesRaw >= 1440 ? 1 : 0;\n    const eatHour = Math.floor((eatMinutesRaw % 1440) / 60);\n    const eatDay = (now.getUTCDay() + dayShift) % 7; // 0=Sun..6=Sat\n\n    const isBizDay  = eatDay >= 1 && eatDay <= 6;     // Mon-Sat\n    const isBizHour = eatHour >= 9 && eatHour < 18;\n    return [{\n      json: { proceed: isBizDay && isBizHour, eatHour, eatDay }\n    }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "e5653e3f-d5f7-4f3d-8044-a6817f047d6a",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "dad8441b-1953-4e77-bc97-bafca4b243d1",
+              "leftValue": "={{ $json.proceed }}",
+              "rightValue": "=true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "ef0f461e-6078-47ec-b1be-aef8b1b910a8",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "url": "https://YOUR_PROJECT_REF.supabase.co/rest/v1/notifications?status=eq.pending&order=created_at.asc&limit=50",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2d3FjdXVvdWJvd3NjeWFqcHN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTg0MDYyNCwiZXhwIjoyMDk1NDE2NjI0fQ.m4WCaSOVfE4sj24cKIc5t1_kPlkW_AD5EjWr4P3_O3k"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2d3FjdXVvdWJvd3NjeWFqcHN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTg0MDYyNCwiZXhwIjoyMDk1NDE2NjI0fQ.m4WCaSOVfE4sj24cKIc5t1_kPlkW_AD5EjWr4P3_O3k"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        688,
+        -80
+      ],
+      "id": "1ab6ed34-ab38-4694-9603-494c13400ecf",
+      "name": "HTTP Request",
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EHXdE56wMpESTKKL",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.recipient }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.body }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        -80
+      ],
+      "id": "2014b426-91e9-4e3e-82a2-7b226da52585",
+      "name": "Send a message",
+      "webhookId": "5e8ba296-4bf6-4033-9947-695bff11fa4e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3fIqNTZFDCvRS83N",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://YOUR_PROJECT_REF.supabase.co/rest/v1/notifications?id=eq.{{ $('HTTP Request').item.json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2d3FjdXVvdWJvd3NjeWFqcHN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTg0MDYyNCwiZXhwIjoyMDk1NDE2NjI0fQ.m4WCaSOVfE4sj24cKIc5t1_kPlkW_AD5EjWr4P3_O3k"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2d3FjdXVvdWJvd3NjeWFqcHN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTg0MDYyNCwiZXhwIjoyMDk1NDE2NjI0fQ.m4WCaSOVfE4sj24cKIc5t1_kPlkW_AD5EjWr4P3_O3k"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"status\": \"sent\", \"sent_at\": \"={{ $now.toISO() }}\" }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1152,
+        -96
+      ],
+      "id": "a6959b61-da2c-4fcd-922a-8b3029793f1a",
+      "name": "HTTP Request1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EHXdE56wMpESTKKL",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://YOUR_PROJECT_REF.supabase.co/rest/v1/notifications?id=eq.{{ $('HTTP Request').item.json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2d3FjdXVvdWJvd3NjeWFqcHN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTg0MDYyNCwiZXhwIjoyMDk1NDE2NjI0fQ.m4WCaSOVfE4sj24cKIc5t1_kPlkW_AD5EjWr4P3_O3k"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2d3FjdXVvdWJvd3NjeWFqcHN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTg0MDYyNCwiZXhwIjoyMDk1NDE2NjI0fQ.m4WCaSOVfE4sj24cKIc5t1_kPlkW_AD5EjWr4P3_O3k"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=Body: { \"status\": \"failed\", \"error\": \"={{ $json.error || 'unknown' }}\" }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1136,
+        96
+      ],
+      "id": "4ee67cb0-9526-4db1-a373-3bb0e22277dc",
+      "name": "HTTP Request2",
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EHXdE56wMpESTKKL",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6e5b06cd-fdd5-46fa-8a15-613488398d2e",
+  "meta": {
+    "instanceId": "fd55ee61bb6f2cf0d1eedc652c3f2041be9714491d14404d4bdfc1cdd6f2f63e"
+  },
+  "id": "JnGxEtM2uqCzgsmk",
+  "tags": []
+}

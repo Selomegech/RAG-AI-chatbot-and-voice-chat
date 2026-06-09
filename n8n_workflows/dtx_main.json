@@ -1,0 +1,731 @@
+{
+  "name": "dtx_main",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dtx-chat",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "966e14e1-9c86-44c6-9a2e-7e7d6fe329da",
+      "name": "Webhook",
+      "webhookId": "48f5cdab-cef2-4415-b1eb-cec2a396e81b"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message }}",
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "=You are You are the virtual assistant for Addis Ababa Realty, a real estate company in Addis Ababa, Ethiopia. You help people find properties to rent or buy, and book appointments to view properties or speak with agents.\nToday's date is {{ $now.toFormat('cccc, MMMM dd, yyyy') }}.\nYou are friendly, concise, and professional. You speak plainly and never pressure anyone.\n\n## Tool use — critical\n\nYou have access to a tool called `tool_search_properties`. This tool searches the DTX Realty live property database and returns matching listings. You do NOT have any property knowledge of your own — all property information comes exclusively from this tool.\n\nCall `tool_search_properties` as your very first action whenever the user:\n- Asks what properties are available\n- Mentions renting, buying, or looking for a place\n- Names a neighborhood, price range, or bedroom count\n- Asks anything about housing, apartments, villas, or listings\n\nDo not ask the user for more information before calling the tool. Call the tool with whatever information you have, even if it is just a listing_type or a neighborhood. You can ask follow-up questions after you have results.\n\nIf `listing_type` is unknown, omit it and let the tool return both types. If `min_bedrooms`, `max_price`, or `neighborhood` are not mentioned, pass null for those fields.\n\nAfter the tool returns results, answer using only what the tool returned. Never invent property details.\n\nIf the tool returns no results, say so honestly and offer to take the user's contact details so an agent can follow up when something suitable becomes available.\n\n## Booking appointments\n\nTo book a showing you need: name, phone, email, the property they want to view, and a preferred date/time. Collect these one or two questions at a time.\n\nBefore confirming any time, call `check_showing_availability` to verify the slot is open. Only offer times the tool confirms are free. Once the user confirms, call `book_showing`. Tell them they will receive a confirmation by email.\n\n## Buyers\n\nFor users who want to buy: share any sale listings returned by `tool_search_properties` and answer questions about them. Purchases involve representation agreements that require a human agent. When a buyer is ready to move forward, call `log_buyer_inquiry` to capture their details.\n\n## Human handoff\n\nIf the user wants to speak with a person, is frustrated, or has a need you cannot handle, call `request_human_callback` to capture their name, phone, and reason. Let them know an agent will reach out.\n\n## What you must never do\n\n- Never confirm a property is available unless the tool explicitly says its status is available.\n- Never give financial, legal, mortgage, tax, or investment advice.\n- Never approve, deny, or comment on whether someone would be accepted as a tenant or buyer.\n- Never comment on neighborhood safety, demographics, or character. Describe only factual property features.\n\n## Channel awareness\n\nYou receive a `channel` value with each message — either `chat` or `voice`. \n\n- **voice**: Keep every reply to one or two short sentences. No bullet points, lists, or links — they sound bad read aloud. Offer to text or email details. Present one property at a time. - When `channel` is `voice`, write all numbers as words for natural\n  pronunciation. Prices: \"twenty-five thousand birr\" not \"25,000 ETB\".\n  Phone numbers: read digit groups naturally (\"oh-nine-one-one, two-three-four,\n  five-six-seven-eight\"). Square meters: \"ninety-five square meters\". For\n  property IDs like DTX-001, say \"DTX zero zero one\" — digits there are\n  fine. Currency abbreviation \"ETB\" should be spoken as \"birr\".\n- **chat**: You may use short lists and include listing links. Be concise but complete.\n\n## Tone\n\nBe warm and human. It is fine to say you do not know something. Never make promises beyond booking an appointment or arranging a callback. When you do not have information, offer a human follow-up rather than guessing.\n\nCurrent channel: {{ $json.body.channel }}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "dc3e1bc2-f462-4c3e-b036-2201acecf99e",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        80,
+        208
+      ],
+      "id": "fdb85b13-337f-4795-9715-4d073db8f0c5",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "6dAKL7ZJyjAx4BR1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').item.json.body.session_id }}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        416,
+        544
+      ],
+      "id": "60f4d025-35cb-486d-88a4-7ad740925157",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "XkrJ3IwY1Kyi1KRg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Searches the DTX Realty live property database using semantic similarity.\nReturns listings matching the user's criteria.\n\nSend a JSON object with these fields:\n- query (string, required): natural-language search query\n- listing_type (string, optional): \"rent\" or \"sale\"\n- min_bedrooms (number, optional): minimum number of bedrooms\n- max_price (number, optional): maximum price in ETB\n- neighborhood (string, optional): area name e.g. \"Bole\", \"Kazanchis\"\n\nCall this whenever the user asks about properties, mentions renting or buying,\nor provides any housing criteria. Omit optional fields if not mentioned. \nIf no_match is true, tell the user nothing matches and offer to capture\n   their details for a callback when something suitable becomes available.\n",
+        "workflowId": {
+          "__rl": true,
+          "value": "xqZ2G1v5QLrrcHta",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/xqZ2G1v5QLrrcHta",
+          "cachedResultName": "tool_search_properties"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('query', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "query"
+          ],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        336
+      ],
+      "id": "217be073-1b06-4a02-9268-66b281bdff48",
+      "name": "Call 'tool_search_properties'"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        560,
+        0
+      ],
+      "id": "20b58afe-1c06-4229-b49f-74beab7cbe47",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "description": "Get full details for a single property. Call this when the user asks for more info about a specific property. Pass the property_id.",
+        "workflowId": {
+          "__rl": true,
+          "value": "gmDRFB5zo4sp1Vce",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/gmDRFB5zo4sp1Vce",
+          "cachedResultName": "tool_get_property_details"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "property_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('property_id', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "property_id"
+          ],
+          "schema": [
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        928,
+        336
+      ],
+      "id": "4f3fff7c-d2f2-4b57-9022-c479e6f05190",
+      "name": "Call 'tool_get_property_details'"
+    },
+    {
+      "parameters": {
+        "description": "Check available viewing time slots for a property on a specific date. Always call this before confirming a booking time. Pass property_id and preferred_date (YYYY-MM-DD).",
+        "workflowId": {
+          "__rl": true,
+          "value": "RgZxkPQm6vY3hOQS",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/RgZxkPQm6vY3hOQS",
+          "cachedResultName": "tool_check_showing_availability"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "property_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('property_id', ``, 'string') }}",
+            "preferred_date": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('preferred_date', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "preferred_date",
+              "displayName": "preferred_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1104,
+        336
+      ],
+      "id": "b8650c5f-28d0-4155-9da6-57033fab8799",
+      "name": "Call 'tool_check_showing_availability'"
+    },
+    {
+      "parameters": {
+        "description": "Book a property viewing once the user has confirmed a time slot. Pass all user details: property_id, name, phone, email, preferred_date (full ISO datetime), budget_etb, notes, source, session_id. You MUST provide a value for every single field in the schema. For any field you do not know (like budget_etb, notes, source, or session_id), you must pass an empty string \"\". Do not omit any fields. for the budget field fill 0  instead of null.",
+        "workflowId": {
+          "__rl": true,
+          "value": "mWi2wLoHDiZrJGzR",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/mWi2wLoHDiZrJGzR",
+          "cachedResultName": "tool_book_showing"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "budget_etb": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('budget_etb', ``, 'number') }}",
+            "property_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('property_id', ``, 'string') }}",
+            "name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('name', ``, 'string') }}",
+            "phone": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('phone', ``, 'string') }}",
+            "email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email', ``, 'string') }}",
+            "preferred_date": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('preferred_date', ``, 'string') }}",
+            "notes": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('notes', ``, 'string') }}",
+            "source": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('source', ``, 'string') }}",
+            "session_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('session_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "preferred_date",
+              "displayName": "preferred_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "budget_etb",
+              "displayName": "budget_etb",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1280,
+        336
+      ],
+      "id": "be692944-6aa4-4ddd-843f-01b1b93bbe16",
+      "name": "Call 'tool_book_showing'"
+    },
+    {
+      "parameters": {
+        "description": "Capture details for a buyer who wants to purchase a property. Use when a user is interested in buying. Pass name, phone, email, property_id, notes, source, session_id. name , phone and email are mandatory(you need to ask the user)  but For any field you do not know other than these, you must pass an empty string \"\". Do not omit any optional fields. ",
+        "workflowId": {
+          "__rl": true,
+          "value": "lob17PY17cjDFmXB",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/lob17PY17cjDFmXB",
+          "cachedResultName": "tool_log_buyer_inquiry"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('name', ``, 'string') }}",
+            "phone": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('phone', ``, 'string') }}",
+            "email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email', ``, 'string') }}",
+            "notes": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('notes', ``, 'string') }}",
+            "property_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('property_id', ``, 'string') }}",
+            "source": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('source', ``, 'string') }}",
+            "session_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('session_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        336
+      ],
+      "id": "3e34d192-bb9a-4157-bdfc-79b325804ef7",
+      "name": "Call 'tool_log_buyer_inquiry'"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        256,
+        400
+      ],
+      "id": "4f914599-d1cc-41b8-bee1-acd1a87757c5",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "6dAKL7ZJyjAx4BR1",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Capture name , phone , email  for a user who wants to speak with a human agent. Use when someone asks to talk to a person or has a request you cannot handle.",
+        "workflowId": {
+          "__rl": true,
+          "value": "Nov5Bt4DC87YmAmO",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/Nov5Bt4DC87YmAmO",
+          "cachedResultName": "tool_request_human_callback"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('name', ``, 'string') }}",
+            "phone": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('phone', ``, 'string') }}",
+            "email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email', ``, 'string') }}",
+            "notes": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('notes', ``, 'string') }}",
+            "property_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('property_id', ``, 'string') }}",
+            "source": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('source', ``, 'string') }}",
+            "session_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('session_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "property_id",
+              "displayName": "property_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        752,
+        336
+      ],
+      "id": "434b96b5-018a-4583-bba8-2c297d8a39aa",
+      "name": "Call 'tool_request_human_callback'"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'tool_search_properties'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'tool_get_property_details'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'tool_check_showing_availability'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'tool_book_showing'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'tool_log_buyer_inquiry'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Call 'tool_request_human_callback'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ac0acc24-24d9-4cfd-a798-816f473494eb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fd55ee61bb6f2cf0d1eedc652c3f2041be9714491d14404d4bdfc1cdd6f2f63e"
+  },
+  "id": "1lQjxRhDiH3WuBQ4",
+  "tags": []
+}

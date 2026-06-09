@@ -1,0 +1,393 @@
+{
+  "name": "tool_book_showing",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "property_id"
+            },
+            {
+              "name": "name"
+            },
+            {
+              "name": "phone"
+            },
+            {
+              "name": "email"
+            },
+            {
+              "name": "preferred_date"
+            },
+            {
+              "name": "budget_etb"
+            },
+            {
+              "name": "notes"
+            },
+            {
+              "name": "source"
+            },
+            {
+              "name": "session_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "dc63239d-ddc0-4f9c-b67b-51d56b23ca0c",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "selomegech@gmail.com",
+          "mode": "list",
+          "cachedResultName": "selomegech@gmail.com"
+        },
+        "start": "={{ DateTime.fromISO($('When Executed by Another Workflow').item.json.preferred_date).setZone('Africa/Addis_Ababa').toFormat(\"yyyy-MM-dd'T'HH:mm:ss\") }}",
+        "end": "={{ DateTime.fromISO($('When Executed by Another Workflow').item.json.preferred_date).setZone('Africa/Addis_Ababa').plus({ hours: 1 }).toFormat(\"yyyy-MM-dd'T'HH:mm:ss\") }}",
+        "additionalFields": {
+          "description": "=={{ 'Lead ID: ' + $('Code').item.json.lead_id + '\\nPhone: ' + $('When Executed by Another Workflow').item.json.phone + '\\nEmail: ' + ($('When Executed by Another Workflow').item.json.email || 'N/A') + '\\nBudget: ' + ($('When Executed by Another Workflow').item.json.budget_etb || 'N/A') + ' ETB\\nNotes: ' + ($('When Executed by Another Workflow').item.json.notes || 'N/A') }}\n",
+          "location": "Africa/Addis_Ababa",
+          "summary": "=={{ 'Showing: ' + $('When Executed by Another Workflow').item.json.property_id + ' — ' + $('When Executed by Another Workflow').item.json.name }}\n"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "39fe45d4-0105-459f-b1ac-7dee54ff9671",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "BtGSSelAeYeJrzer",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1owA3WpHhZ6KWETaseZwNyfXj-fQNEGGt5iy5qKtBVWE",
+          "mode": "list",
+          "cachedResultName": "dtx_listings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1owA3WpHhZ6KWETaseZwNyfXj-fQNEGGt5iy5qKtBVWE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 355899739,
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1owA3WpHhZ6KWETaseZwNyfXj-fQNEGGt5iy5qKtBVWE/edit#gid=355899739"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $('Code').item.json.name }}\n",
+            "Id": "={{ $('Code').item.json.lead_id }}\n",
+            "Phone": "={{ $('Code').item.json.phone }}",
+            "Email": "={{ $('Code').item.json.email }}",
+            "Property Id": "={{ $('Code').item.json.property_id }}",
+            "Preferred Date": "={{ $('Code').item.json.preferred_date }}",
+            "Budget Etb": "={{ $('Code').item.json.budget_etb }}",
+            "Notes": "={{ $('Code').item.json.notes }}",
+            "Created At": "={{ $now.toISO() }}",
+            "Session Id": "={{ $('Code').item.json.session_id }}",
+            "Source": "={{ $('Code').item.json.source }}",
+            "Inquiry Type": "={{ $('Code').item.json.inquiry_type }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Id",
+              "displayName": "Id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Inquiry Type",
+              "displayName": "Inquiry Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Property Id",
+              "displayName": "Property Id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Budget Etb",
+              "displayName": "Budget Etb",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Preferred Date",
+              "displayName": "Preferred Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source",
+              "displayName": "Source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Session Id",
+              "displayName": "Session Id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        624,
+        0
+      ],
+      "id": "197da4d9-713a-4199-82fb-490d5cfcc83d",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "18mERecr3ShJvuAV",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code node for: tool_book_showing  (and reusable for buyer/callback leads)\n// Dedupes a lead by phone + property, then inserts or updates in Supabase.\n// Returns { lead_id, is_new, ...leadFields } for the downstream nodes.\n//\n// Replace the two constants, or set them as n8n variables and use\n// $vars.SUPABASE_URL / $vars.SUPABASE_SERVICE_KEY instead.\n\nconst SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';\nconst SERVICE_KEY  = 'YOUR_SUPABASE_SERVICE_KEY';\n\nconst t = $('When Executed by Another Workflow').item.json;\n\nconst headers = {\n  apikey: SERVICE_KEY,\n  Authorization: `Bearer ${SERVICE_KEY}`,\n  'Content-Type': 'application/json',\n};\n\nconst leadBody = {\n  name:           t.name,\n  phone:          t.phone,\n  email:          t.email || null,\n  inquiry_type:   t.inquiry_type || 'rental_showing',\n  property_id:    t.property_id || null,\n  budget_etb:     t.budget_etb || null,\n  preferred_date: t.preferred_date || null,\n  notes:          t.notes || null,\n  source:         t.source || 'chat',\n  session_id:     t.session_id || null,\n};\n\n// 1) Dedup — same phone AND same property counts as the same lead.\n//    (A caller interested in two different properties gets two leads,\n//     which is correct; only true duplicates are collapsed.)\nlet dedupUrl = `${SUPABASE_URL}/rest/v1/leads?phone=eq.${encodeURIComponent(t.phone)}&select=id`;\nif (t.property_id) {\n  dedupUrl += `&property_id=eq.${encodeURIComponent(t.property_id)}`;\n}\n\nconst existing = await this.helpers.httpRequest({\n  method: 'GET',\n  url: dedupUrl,\n  headers,\n  json: true,\n});\n\nlet leadId;\nlet isNew;\n\nif (Array.isArray(existing) && existing.length > 0) {\n  leadId = existing[0].id;\n  isNew  = false;\n  await this.helpers.httpRequest({\n    method: 'PATCH',\n    url: `${SUPABASE_URL}/rest/v1/leads?id=eq.${leadId}`,\n    headers: { ...headers, Prefer: 'return=minimal' },\n    body: leadBody,\n    json: true,\n  });\n} else {\n  isNew = true;\n  const inserted = await this.helpers.httpRequest({\n    method: 'POST',\n    url: `${SUPABASE_URL}/rest/v1/leads`,\n    headers: { ...headers, Prefer: 'return=representation' },\n    body: leadBody,\n    json: true,\n  });\n  leadId = Array.isArray(inserted) ? inserted[0].id : inserted.id;\n}\n\nreturn [{ json: { lead_id: leadId, is_new: isNew, ...leadBody } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "5f43406d-d8d7-4b81-8424-f14db7adaea1",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR_PROJECT_REF.supabase.co/rest/v1/notifications",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2d3FjdXVvdWJvd3NjeWFqcHN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTg0MDYyNCwiZXhwIjoyMDk1NDE2NjI0fQ.m4WCaSOVfE4sj24cKIc5t1_kPlkW_AD5EjWr4P3_O3k"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2d3FjdXVvdWJvd3NjeWFqcHN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTg0MDYyNCwiZXhwIjoyMDk1NDE2NjI0fQ.m4WCaSOVfE4sj24cKIc5t1_kPlkW_AD5EjWr4P3_O3k"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"lead_id\": \"{{ $('Code').item.json.lead_id }}\",\n  \"channel\": \"email\",\n  \"recipient\": \"selomegech@gmail.com\",\n  \"subject\": \"New showing booked\",\n  \"body\": \"={{ 'New showing: ' + $('When Executed by Another Workflow').item.json.property_id + ' for ' + $('When Executed by Another Workflow').item.json.name + ' (' + $('When Executed by Another Workflow').item.json.phone + ') at ' + $('When Executed by Another Workflow').item.json.preferred_date }}\",\n  \"status\": \"pending\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        848,
+        64
+      ],
+      "id": "665758d7-0717-436f-b59b-52fc318b46ed",
+      "name": "HTTP Request",
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EHXdE56wMpESTKKL",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('When Executed by Another Workflow').item.json.email }}",
+        "subject": "Viewing Confirmed — DTX Realty",
+        "message": "=Hello {{ $('When Executed by Another Workflow').item.json.name }},  Your property viewing has been confirmed!   Property ID: {{ $('When Executed by Another Workflow').item.json.property_id }} Date & Time: {{ $('When Executed by Another Workflow').item.json.preferred_date }}  One of our agents will meet you there. If you need to reschedule or have any questions, please reply to this email.  Best regards, DTX Realty Team",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1056,
+        64
+      ],
+      "id": "5b9d32d7-2121-4006-8ce1-704d5d887e27",
+      "name": "Send a message",
+      "webhookId": "5e8ba296-4bf6-4033-9947-695bff11fa4e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3fIqNTZFDCvRS83N",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "1a773f4f-f78c-46b5-9751-4b75dc936d72",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fd55ee61bb6f2cf0d1eedc652c3f2041be9714491d14404d4bdfc1cdd6f2f63e"
+  },
+  "id": "mWi2wLoHDiZrJGzR",
+  "tags": []
+}

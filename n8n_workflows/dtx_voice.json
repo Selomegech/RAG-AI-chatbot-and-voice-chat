@@ -1,0 +1,150 @@
+{
+  "name": "dtx_voice",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dtx-voice/chat/completions",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "7efc34d4-d34d-4208-8f10-c2a91a0b7135",
+      "name": "Webhook",
+      "webhookId": "1cc405e0-02fc-42f8-8030-5cbb8fce2d66"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code node for: dtx_voice (Node 2 — Vapi payload -> our agent's input)\n//\n// Vapi's Custom LLM mode sends OpenAI-compatible chat/completions requests.\n// We extract the latest user message and the call ID, hand them to our\n// existing agent webhook which already speaks {session_id, message, channel}.\n//\n// If Vapi changes a field name, log `$input.first().json` in this node and\n// adjust references. The overall OpenAI-compatible structure is stable.\n\nconst payload = $input.first().json.body || $input.first().json;\n\n// Vapi Custom LLM sends OpenAI chat/completions format:\n//   { model, messages: [...], call: {id, ...}, stream, ... }\nconst messages = payload.messages || [];\n\n// Call ID can live in payload.call.id, payload.callId, or sometimes in\n// metadata depending on Vapi config. Use the first one we find.\nconst callId =\n  (payload.call && payload.call.id) ||\n  payload.callId ||\n  (payload.metadata && payload.metadata.callId) ||\n  'unknown';\n\n// Latest user message — walk backwards through messages to find the last\n// one with role 'user'. System and assistant messages are ignored here\n// because our agent has its own system prompt and its own memory.\nlet lastUserMessage = '';\nfor (let i = messages.length - 1; i >= 0; i--) {\n  const m = messages[i];\n  if (m && m.role === 'user') {\n    // Vapi messages typically have `content` as a string.\n    lastUserMessage = typeof m.content === 'string'\n      ? m.content\n      : (m.content && m.content[0] && m.content[0].text) || '';\n    break;\n  }\n}\n\nreturn [{\n  json: {\n    session_id: callId,           // call id as session id keeps agent memory aligned\n    message:    lastUserMessage,\n    channel:    'voice',\n  },\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "91cdd581-644e-4f22-86f5-b2c0d9df8689",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://primary-production-aa8fc.up.railway.app/webhook/dtx-chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n      \"session_id\": \"{{ $json.session_id }}\",\n      \"message\": \"{{ $json.message }}\",\n      \"channel\": \"voice\"\n    }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        416,
+        0
+      ],
+      "id": "5d6de7b8-cbf9-4f73-b5e5-dba096c4145b",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code node for: dtx_voice (Node 4) — agent reply -> Vapi SSE format\n//\n// Vapi's Custom LLM sends stream:true by default. It expects responses\n// as Server-Sent Events (SSE), not a single JSON object. We send one\n// content chunk + a finish chunk + the DONE marker.\n\nconst agentResponse = $input.first().json;\nconst reply = agentResponse.reply\n           || agentResponse.output\n           || agentResponse.message\n           || \"Sorry, I had trouble with that. Could you say it again?\";\n\nconst id = 'chatcmpl-' + Date.now();\nconst created = Math.floor(Date.now() / 1000);\nconst model = 'dtx-realty-agent';\n\nconst chunk1 = {\n  id, object: 'chat.completion.chunk', created, model,\n  choices: [{ index: 0, delta: { role: 'assistant', content: reply }, finish_reason: null }],\n};\nconst chunk2 = {\n  id, object: 'chat.completion.chunk', created, model,\n  choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],\n};\n\nconst sse = `data: ${JSON.stringify(chunk1)}\\n\\ndata: ${JSON.stringify(chunk2)}\\n\\ndata: [DONE]\\n\\n`;\n\nreturn [{ json: { sse } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "a618a228-1974-48e0-8b31-d78b5e109db2",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.sse }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/event-stream"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        832,
+        0
+      ],
+      "id": "3af61942-a392-4c51-a131-47106919743d",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6fd0fb18-e384-4812-8d60-bc33c61d594d",
+  "meta": {
+    "instanceId": "fd55ee61bb6f2cf0d1eedc652c3f2041be9714491d14404d4bdfc1cdd6f2f63e"
+  },
+  "id": "mEGtopmx1XwxYUy2",
+  "tags": []
+}

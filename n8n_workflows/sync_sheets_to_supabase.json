@@ -1,0 +1,105 @@
+{
+  "name": "sync_sheets_to_supabase",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "7db5f9aa-567e-4563-8b42-cac47bb6ad96",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1owA3WpHhZ6KWETaseZwNyfXj-fQNEGGt5iy5qKtBVWE",
+          "mode": "list",
+          "cachedResultName": "dtx_listings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1owA3WpHhZ6KWETaseZwNyfXj-fQNEGGt5iy5qKtBVWE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 883077916,
+          "mode": "list",
+          "cachedResultName": "Listings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1owA3WpHhZ6KWETaseZwNyfXj-fQNEGGt5iy5qKtBVWE/edit#gid=883077916"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        0
+      ],
+      "id": "7c9391f1-c0b5-439e-8194-0da0c5a1cc47",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "18mERecr3ShJvuAV",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code node body for: sync_sheets_to_supabase\n// Place AFTER the Google Sheets \"Get rows\" node.\n// Diffs Sheets vs Supabase, re-embeds only changed rows, upserts, and\n// removes any property_ids that were deleted from Sheets.\n\nconst SUPABASE_URL    = 'https://YOUR_PROJECT_REF.supabase.co';\nconst SERVICE_KEY     = 'YOUR_SUPABASE_SERVICE_KEY';\nconst GEMINI_API_KEY  = 'YOUR_GEMINI_API_KEY';\n\nconst sbHeaders = {\n  apikey:        SERVICE_KEY,\n  Authorization: `Bearer ${SERVICE_KEY}`,\n  'Content-Type':'application/json',\n};\n\n// ----- 1) Read all rows from Sheets (the input to this node)\nconst sheetRows = $input.all().map(item => item.json);\n\nif (sheetRows.length === 0) {\n  return [{ json: { summary: 'No rows in sheet — aborting to avoid wiping Supabase.' } }];\n}\n\n// ----- 2) Read the current Supabase state (id + last_updated only)\nconst current = await this.helpers.httpRequest({\n  method: 'GET',\n  url: `${SUPABASE_URL}/rest/v1/listings?select=property_id,last_updated`,\n  headers: sbHeaders,\n  json: true,\n});\n\nconst currentMap = new Map(\n  current.map(r => [r.property_id, r.last_updated])\n);\n\n// ----- 3) Diff\nconst sheetIds   = new Set(sheetRows.map(r => r.property_id));\nconst toUpsert   = [];\nconst toDelete   = [];\n\nfor (const row of sheetRows) {\n  const existing = currentMap.get(row.property_id);\n  if (!existing || existing !== row.last_updated) {\n    toUpsert.push(row);                  // new or modified\n  }\n}\nfor (const id of currentMap.keys()) {\n  if (!sheetIds.has(id)) toDelete.push(id);   // removed from sheet\n}\n\n// ----- 4) Re-embed only the changed rows\nfunction buildEmbedText(r) {\n  const price = r.listing_type === 'rent'\n    ? `Rent: ${Number(r.rent_amount_etb).toLocaleString()} ETB per month.`\n    : `For sale: ${Number(r.sale_price_etb).toLocaleString()} ETB.`;\n  const pet = {\n    no_pets: 'No pets allowed.',\n    cats_only: 'Cats allowed.',\n    dogs_ok: 'Dogs and cats allowed.',\n    case_by_case: 'Pets considered case by case.',\n  }[r.pet_policy] || '';\n  return [\n    `${r.bedrooms}-bedroom ${r.bathrooms}-bathroom ${r.property_type} in ${r.neighborhood}, ${r.city}.`,\n    `Address: ${r.address}.`,\n    `${r.square_meters} square meters.`,\n    price,\n    `Available ${r.available_date}.`,\n    pet,\n    `Parking: ${r.parking}.`,\n    `Laundry: ${r.laundry}.`,\n    `Utilities included: ${r.utilities_included}.`,\n    `Features: ${r.features}.`,\n    r.description,\n  ].filter(Boolean).join(' ');\n}\n\nasync function embed(text) {\n  const resp = await this.helpers.httpRequest({\n    method: 'POST',\n    url: `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${GEMINI_API_KEY}`,\n    body: {\n      model: 'models/text-embedding-004',\n      content: { parts: [{ text }] },\n      taskType: 'RETRIEVAL_DOCUMENT',\n    },\n    json: true,\n  });\n  return resp.embedding.values;\n}\n\nconst upsertResults = [];\nfor (const row of toUpsert) {\n  try {\n    const emb = await embed.call(this, buildEmbedText(row));\n    const payload = {\n      property_id:          row.property_id,\n      listing_type:         row.listing_type,\n      address:              row.address,\n      neighborhood:         row.neighborhood,\n      city:                 row.city,\n      country:              row.country,\n      property_type:        row.property_type,\n      bedrooms:             Number(row.bedrooms),\n      bathrooms:            Number(row.bathrooms),\n      square_meters:        row.square_meters ? Number(row.square_meters) : null,\n      rent_amount_etb:      row.rent_amount_etb ? Number(row.rent_amount_etb) : null,\n      sale_price_etb:       row.sale_price_etb  ? Number(row.sale_price_etb)  : null,\n      deposit_etb:          row.deposit_etb     ? Number(row.deposit_etb)     : null,\n      available_date:       row.available_date,\n      pet_policy:           row.pet_policy,\n      pet_deposit_etb:      row.pet_deposit_etb ? Number(row.pet_deposit_etb) : 0,\n      parking:              row.parking,\n      laundry:              row.laundry,\n      utilities_included:   row.utilities_included,\n      features:             row.features,\n      description:          row.description,\n      showing_instructions: row.showing_instructions,\n      listing_url:          row.listing_url,\n      photo_url:            row.photo_url,\n      status:               row.status,\n      last_updated:         row.last_updated,\n      embedding:            emb,\n    };\n    await this.helpers.httpRequest({\n      method: 'POST',\n      url:    `${SUPABASE_URL}/rest/v1/listings`,\n      headers:{ ...sbHeaders, Prefer: 'resolution=merge-duplicates,return=minimal' },\n      body:   payload,\n      json:   true,\n    });\n    upsertResults.push({ property_id: row.property_id, status: 'ok' });\n  } catch (e) {\n    upsertResults.push({ property_id: row.property_id, status: 'error', error: String(e) });\n  }\n}\n\n// ----- 5) Delete rows removed from Sheets\nconst deleteResults = [];\nfor (const id of toDelete) {\n  try {\n    await this.helpers.httpRequest({\n      method: 'DELETE',\n      url:    `${SUPABASE_URL}/rest/v1/listings?property_id=eq.${encodeURIComponent(id)}`,\n      headers: sbHeaders,\n      json: true,\n    });\n    deleteResults.push({ property_id: id, status: 'deleted' });\n  } catch (e) {\n    deleteResults.push({ property_id: id, status: 'error', error: String(e) });\n  }\n}\n\n// ----- 6) Return summary\nreturn [{\n  json: {\n    ran_at:        new Date().toISOString(),\n    sheet_rows:    sheetRows.length,\n    supabase_rows: current.length,\n    upserted:      upsertResults.length,\n    deleted:       deleteResults.length,\n    upserts:       upsertResults,\n    deletions:     deleteResults,\n  },\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "bf6ee3af-244e-4754-82b0-ae5f03390464",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "338c0fa4-d915-4799-9acf-4489d3222dd3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fd55ee61bb6f2cf0d1eedc652c3f2041be9714491d14404d4bdfc1cdd6f2f63e"
+  },
+  "id": "gZeWVjCmBrS02NoP",
+  "tags": []
+}

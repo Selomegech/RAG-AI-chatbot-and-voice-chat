@@ -1,0 +1,255 @@
+{
+  "name": "tool_log_buyer_inquiry",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "name"
+            },
+            {
+              "name": "phone"
+            },
+            {
+              "name": "email"
+            },
+            {
+              "name": "notes"
+            },
+            {
+              "name": "property_id"
+            },
+            {
+              "name": "source"
+            },
+            {
+              "name": "session_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4d3fdfe9-b620-4309-8362-b9dc27f0d7e6",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1owA3WpHhZ6KWETaseZwNyfXj-fQNEGGt5iy5qKtBVWE",
+          "mode": "list",
+          "cachedResultName": "dtx_listings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1owA3WpHhZ6KWETaseZwNyfXj-fQNEGGt5iy5qKtBVWE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 355899739,
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1owA3WpHhZ6KWETaseZwNyfXj-fQNEGGt5iy5qKtBVWE/edit#gid=355899739"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $('Code').item.json.name }}\n",
+            "Id": "={{ $('Code').item.json.lead_id }}\n",
+            "Phone": "={{ $('Code').item.json.phone }}",
+            "Email": "={{ $('Code').item.json.email }}",
+            "Property Id": "={{ $('Code').item.json.property_id }}",
+            "Preferred Date": "={{ $('Code').item.json.preferred_date }}",
+            "Budget Etb": "={{ $('Code').item.json.budget_etb }}",
+            "Notes": "={{ $('Code').item.json.notes }}",
+            "Created At": "={{ $now.toISO() }}",
+            "Session Id": "={{ $('Code').item.json.session_id }}",
+            "Source": "={{ $('Code').item.json.source }}",
+            "Inquiry Type": "={{ $('Code').item.json.inquiry_type }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Id",
+              "displayName": "Id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Inquiry Type",
+              "displayName": "Inquiry Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Property Id",
+              "displayName": "Property Id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Budget Etb",
+              "displayName": "Budget Etb",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Preferred Date",
+              "displayName": "Preferred Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source",
+              "displayName": "Source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Session Id",
+              "displayName": "Session Id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "id": "3bb22469-c693-411a-823a-e94d88f1df55",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "18mERecr3ShJvuAV",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code node for: tool_book_showing  (and reusable for buyer/callback leads)\n// Dedupes a lead by phone + property, then inserts or updates in Supabase.\n// Returns { lead_id, is_new, ...leadFields } for the downstream nodes.\n//\n// Replace the two constants, or set them as n8n variables and use\n// $vars.SUPABASE_URL / $vars.SUPABASE_SERVICE_KEY instead.\n\nconst SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';\nconst SERVICE_KEY  = 'YOUR_SUPABASE_SERVICE_KEY';\n\nconst t = $('When Executed by Another Workflow').item.json;\n\nconst headers = {\n  apikey: SERVICE_KEY,\n  Authorization: `Bearer ${SERVICE_KEY}`,\n  'Content-Type': 'application/json',\n};\n\nt.inquiry_type = 'buyer_handoff';\n\nconst leadBody = {\n  name:           t.name,\n  phone:          t.phone,\n  email:          t.email || null,\n  inquiry_type:   t.inquiry_type || 'rental_showing',\n  property_id:    t.property_id || null,\n  budget_etb:     t.budget_etb || null,\n  preferred_date: t.preferred_date || null,\n  notes:          t.notes || null,\n  source:         t.source || 'chat',\n  session_id:     t.session_id || null,\n};\n\n// 1) Dedup — same phone AND same property counts as the same lead.\n//    (A caller interested in two different properties gets two leads,\n//     which is correct; only true duplicates are collapsed.)\nlet dedupUrl = `${SUPABASE_URL}/rest/v1/leads?phone=eq.${encodeURIComponent(t.phone)}&select=id`;\nif (t.property_id) {\n  dedupUrl += `&property_id=eq.${encodeURIComponent(t.property_id)}`;\n}\n\nconst existing = await this.helpers.httpRequest({\n  method: 'GET',\n  url: dedupUrl,\n  headers,\n  json: true,\n});\n\nlet leadId;\nlet isNew;\n\nif (Array.isArray(existing) && existing.length > 0) {\n  leadId = existing[0].id;\n  isNew  = false;\n  await this.helpers.httpRequest({\n    method: 'PATCH',\n    url: `${SUPABASE_URL}/rest/v1/leads?id=eq.${leadId}`,\n    headers: { ...headers, Prefer: 'return=minimal' },\n    body: leadBody,\n    json: true,\n  });\n} else {\n  isNew = true;\n  const inserted = await this.helpers.httpRequest({\n    method: 'POST',\n    url: `${SUPABASE_URL}/rest/v1/leads`,\n    headers: { ...headers, Prefer: 'return=representation' },\n    body: leadBody,\n    json: true,\n  });\n  leadId = Array.isArray(inserted) ? inserted[0].id : inserted.id;\n}\n\nreturn [{ json: { lead_id: leadId, is_new: isNew, ...leadBody } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "670319c9-6eff-421f-b8ec-9a144fb24306",
+      "name": "Code"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "15e74cc3-8038-43b2-9d7d-679d8f521c95",
+  "meta": {
+    "instanceId": "fd55ee61bb6f2cf0d1eedc652c3f2041be9714491d14404d4bdfc1cdd6f2f63e"
+  },
+  "id": "lob17PY17cjDFmXB",
+  "tags": []
+}

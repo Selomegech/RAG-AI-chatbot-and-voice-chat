@@ -1,0 +1,77 @@
+{
+  "name": "tool_get_property_details",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "property_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4cfe5b6e-7b6c-484b-8c32-c509fff77f96",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "url": "=https://YOUR_PROJECT_REF.supabase.co/rest/v1/listings?property_id=eq.{{ $('When Executed by Another Workflow').item.json.property_id }}&select=*",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2d3FjdXVvdWJvd3NjeWFqcHN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTg0MDYyNCwiZXhwIjoyMDk1NDE2NjI0fQ.m4WCaSOVfE4sj24cKIc5t1_kPlkW_AD5EjWr4P3_O3k"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ2d3FjdXVvdWJvd3NjeWFqcHN6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTg0MDYyNCwiZXhwIjoyMDk1NDE2NjI0fQ.m4WCaSOVfE4sj24cKIc5t1_kPlkW_AD5EjWr4P3_O3k"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "b0b15fa7-a814-4185-b1ea-951f541dc8fe",
+      "name": "HTTP Request",
+      "alwaysOutputData": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cc324156-df66-40a1-abe3-96c6d7deb601",
+  "meta": {
+    "instanceId": "fd55ee61bb6f2cf0d1eedc652c3f2041be9714491d14404d4bdfc1cdd6f2f63e"
+  },
+  "id": "gmDRFB5zo4sp1Vce",
+  "tags": []
+}
